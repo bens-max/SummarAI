@@ -2,6 +2,7 @@ import os
 from dotenv import load_dotenv
 from google import genai
 from groq import Groq
+import groq
 
 load_dotenv()
 
@@ -34,8 +35,15 @@ def is_retryable_error(error):                                                  
 
     if isinstance(error, EmptyModelResponseError):
         return True
+
+    if isinstance(error,(
+        groq.APIConnectionError,
+        groq.APITimeoutError,
+        groq.RateLimitError,
+    )):
+        return True
     
-    retryable_status_codes = [408, 409, 429, 500, 502, 503, 504]                        #Recognize the error
+    retryable_status_codes = [408, 409, 429, 500, 502, 503, 504, 529]                   #Recognize the error
     #408 - Request Timeout
     #409 - Conflict
     #429 - Too many requests
@@ -43,6 +51,7 @@ def is_retryable_error(error):                                                  
     #502 - Bad Gateway
     #503 - Service Unavailable
     #504 - Gateway Timeout
+    #529 - Overloaded
 
     status_code = getattr(error, "status_code", None)                                   #getattr retrieves attribute name from an object
 
@@ -58,22 +67,15 @@ def is_retryable_error(error):                                                  
     except (TypeError, ValueError):
         pass
 
+    status = getattr(error,"status",None)
     #Checking gemini specific error
-    if status_code in ("RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED"):
+    if status in ("RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED"):
         return True
 
-    retryable_exception = {                                                             #Checking exception types
-        "APIConnectionError",
-        "APITimeoutError",
-        "TimeoutError",
-        "ConnectionError",
-        "RateLimitError",
-        "InternalServerError",
-        "ServiceUnavailableError",
-        "ServerError"
-    }
-    return type(error).__name__ in retryable_exception                                  #Checks the actual exceptions class name
+    if isinstance(error,(TimeoutError, ConnectionError)):
+        return True
 
+    return False
 
 def generate_response(prompt):                                                          #shifting between models
 
