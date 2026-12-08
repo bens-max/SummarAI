@@ -6,7 +6,8 @@ from groq import Groq
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_FALLBACK_MODEL = "gemini-3.6-flash"
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
@@ -20,6 +21,7 @@ groq_client = Groq(
 
 MODELS = [
     ("Gemini", GEMINI_MODEL),
+    ("Gemini", GEMINI_FALLBACK_MODEL),
     ("Groq","openai/gpt-oss-120b"),
     ("Groq","openai/gpt-oss-20b")
 ]
@@ -29,6 +31,10 @@ class EmptyModelResponseError(Exception):
 
 
 def is_retryable_error(error):                                                          #Examines an error and decides whether another model should be attempted
+
+    if isinstance(error, EmptyModelResponseError):
+        return True
+    
     retryable_status_codes = [408, 409, 429, 500, 502, 503, 504]                        #Recognize the error
     #408 - Request Timeout
     #409 - Conflict
@@ -85,7 +91,7 @@ def generate_response(prompt):                                                  
                 print("Groq API key is missing. Skipping")
                 continue                                                                #moves to next item
 
-        print(f"Trying{provider}:{model}")
+        print(f"Trying {provider}:{model}")
 
         try:
 
@@ -114,7 +120,7 @@ def generate_response(prompt):                                                  
                 result = response.choices[0].message.content                            #store the received response in result
 
             if not result or not result.strip():                                        #checks whether the model actually returned something
-                raise RuntimeError("Model returned an empty response.")                 #if the response is empty
+                raise EmptyModelResponseError("Model returned an empty response.")      #if the response is empty
 
             print(f"Successfully generated responce using {model}")
 
