@@ -21,10 +21,10 @@ groq_client = Groq(
 ) if GROQ_API_KEY else None
 
 MODELS = [
-    ("Gemini", GEMINI_MODEL),
-    ("Gemini", GEMINI_FALLBACK_MODEL),
     ("Groq","openai/gpt-oss-120b"),
-    ("Groq","openai/gpt-oss-20b")
+    ("Groq","openai/gpt-oss-20b"),
+    ("Gemini", GEMINI_MODEL),
+    ("Gemini", GEMINI_FALLBACK_MODEL)
 ]
 
 class EmptyModelResponseError(Exception):
